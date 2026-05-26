@@ -1,0 +1,845 @@
+DietCycleService.java
+
+package core;
+
+import domain.diet.CompositeDietCycle;
+import domain.diet.DietCycle;
+import domain.diet.SingleDietCycle;
+import domain.products.Product;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class DietCycleService {
+    private static final double CARB_THRESHOLD = 15.0;
+
+    public CompositeDietCycle createDietCycle(List<Product> availableProducts) {
+        List<Product> lowCarbProducts = new ArrayList<>();
+        List<Product> highCarbProducts = new ArrayList<>();
+
+        for (Product p : availableProducts) {
+            if (p.getCarbs() < CARB_THRESHOLD) {
+                lowCarbProducts.add(p);
+            } else {
+                highCarbProducts.add(p);
+            }
+        }
+
+        DietCycle lowCarbCycle = new SingleDietCycle(
+                String.format("Низкоуглеводный (5 дней), необходимо 150г, совет: %s",
+                        formatProductList(lowCarbProducts)),
+                5);
+
+        DietCycle highCarbCycle = new SingleDietCycle(
+                String.format("Высокоуглеводный (2 дня), необходимо 350г, много в: %s",
+                        formatProductList(highCarbProducts)),
+                2);
+
+        CompositeDietCycle fullCycle = new CompositeDietCycle();
+        fullCycle.add(lowCarbCycle);
+        fullCycle.add(highCarbCycle);
+        return fullCycle;
+    }
+
+    private String formatProductList(List<Product> products) {
+        StringBuilder sb = new StringBuilder();
+        for (Product p : products) {
+            sb.append(String.format("%s (%.1fг), ", p.getName(), p.getCarbs()));
+        }
+        return !sb.isEmpty() ? sb.substring(0, sb.length() - 2) : "";
+    }
+}
+
+
+FileStorageService.java
+package core;
+
+import domain.diet.DietPlan;
+import domain.diet.CompositeDietCycle;
+import domain.diet.DietRequest;
+import domain.person.Person;
+import domain.products.Product;
+
+import java.io.BufferedWriter;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.List;
+
+public class FileStorageService {
+    private static final String FILE_PATH = "nutrition_diary.txt";
+    private static final String SEPARATOR = "=".repeat(50);
+
+    public void saveFullData(String name, double weight, double height, int age,
+                             double metabolism, List<Product> products,
+                             DietPlan plan, Person person,
+                             double harrisCalories, double mifflinCalories,
+                             CompositeDietCycle cycle) throws IOException {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(FILE_PATH, true))) {
+            writer.write(SEPARATOR + "\n");
+            writer.write(name + "\n");
+
+            for (Product p : products) {
+                writer.write(String.format("%s: %.1f ккал, Б: %.1fг, Ж: %.1fг, У: %.1fг\n",
+                        p.getName(), p.getCalories(), p.getProtein(), p.getFat(), p.getCarbs()));
+            }
+
+            writer.write(String.format("%.0f %.0f %d %.1f\n", weight, height, age, metabolism));
+
+            writer.write("=== Сформированный рацион ===\n");
+            writer.write(plan.getTotalNutrition() + "\n");
+
+            writer.write("=== Характеристики человека ===\n");
+            writer.write(person.toString() + "\n");
+
+            writer.write("=== Расчёт калорий (Харрис-Бенедикт) ===\n");
+            writer.write(String.format("Норма: %.1f ккал/день\n", harrisCalories));
+            writer.write("\n=== Расчёт калорий (Миффлин-Сан Жеор) ===\n");
+            writer.write(String.format("Норма: %.1f ккал/день\n", mifflinCalories));
+
+            double calories = mifflinCalories;
+            double protein = calories * 0.13 / 4;
+            double fat = calories * 0.30 / 9;
+            double carbs = calories * 0.57 / 4;
+
+            writer.write("\n=== Рекомендуемое распределение БЖУ ===\n");
+            writer.write(String.format("Белки: %.1fг (13%% от калорий)\n", protein));
+            writer.write(String.format("Жиры: %.1fг (30%% от калорий)\n", fat));
+            writer.write(String.format("Углеводы: %.1fг (57%% от калорий)\n", carbs));
+
+            writer.write("\n=== Рекомендуемые циклы питания ===\n");
+            writer.write(cycle.getDescription() + "\n");
+            writer.write("Общая длительность: " + cycle.getDuration() + " дней\n");
+        }
+    }
+    public synchronized void savePlan(DietRequest request) throws IOException {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(FILE_PATH, true))) {
+            writer.write("Запрос от: " + request.getName() + "\n");
+        }
+    }
+}
+
+FileStorageService.java
+
+package core;
+
+import domain.diet.DietPlan;
+import domain.diet.CompositeDietCycle;
+import domain.diet.DietRequest;
+import domain.person.Person;
+import domain.products.Product;
+
+import java.io.BufferedWriter;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.List;
+
+public class FileStorageService {
+    private static final String FILE_PATH = "nutrition_diary.txt";
+    private static final String SEPARATOR = "=".repeat(50);
+
+    public void saveFullData(String name, double weight, double height, int age,
+                             double metabolism, List<Product> products,
+                             DietPlan plan, Person person,
+                             double harrisCalories, double mifflinCalories,
+                             CompositeDietCycle cycle) throws IOException {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(FILE_PATH, true))) {
+            writer.write(SEPARATOR + "\n");
+            writer.write(name + "\n");
+
+            for (Product p : products) {
+                writer.write(String.format("%s: %.1f ккал, Б: %.1fг, Ж: %.1fг, У: %.1fг\n",
+                        p.getName(), p.getCalories(), p.getProtein(), p.getFat(), p.getCarbs()));
+            }
+
+            writer.write(String.format("%.0f %.0f %d %.1f\n", weight, height, age, metabolism));
+
+            writer.write("=== Сформированный рацион ===\n");
+            writer.write(plan.getTotalNutrition() + "\n");
+
+            writer.write("=== Характеристики человека ===\n");
+            writer.write(person.toString() + "\n");
+
+            writer.write("=== Расчёт калорий (Харрис-Бенедикт) ===\n");
+            writer.write(String.format("Норма: %.1f ккал/день\n", harrisCalories));
+            writer.write("\n=== Расчёт калорий (Миффлин-Сан Жеор) ===\n");
+            writer.write(String.format("Норма: %.1f ккал/день\n", mifflinCalories));
+
+            double calories = mifflinCalories;
+            double protein = calories * 0.13 / 4;
+            double fat = calories * 0.30 / 9;
+            double carbs = calories * 0.57 / 4;
+
+            writer.write("\n=== Рекомендуемое распределение БЖУ ===\n");
+            writer.write(String.format("Белки: %.1fг (13%% от калорий)\n", protein));
+            writer.write(String.format("Жиры: %.1fг (30%% от калорий)\n", fat));
+            writer.write(String.format("Углеводы: %.1fг (57%% от калорий)\n", carbs));
+
+            writer.write("\n=== Рекомендуемые циклы питания ===\n");
+            writer.write(cycle.getDescription() + "\n");
+            writer.write("Общая длительность: " + cycle.getDuration() + " дней\n");
+        }
+    }
+    public synchronized void savePlan(DietRequest request) throws IOException {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(FILE_PATH, true))) {
+            writer.write("Запрос от: " + request.getName() + "\n");
+        }
+    }
+}
+
+InputValidator.java
+
+package core;
+
+@FunctionalInterface
+public interface InputValidator {
+    boolean validate(String input);
+}
+
+ProductSelectionService.java
+
+package core;
+
+import domain.products.Product;
+import domain.products.ProductFactory;
+import domain.products.PlantProductFactory;
+import domain.products.AnimalProductFactory;
+
+import java.util.*;
+
+public class ProductSelectionService {
+    private static final Scanner scanner = new Scanner(System.in);
+    private static final ProductFactory plantFactory = new PlantProductFactory();
+    private static final ProductFactory animalFactory = new AnimalProductFactory();
+
+    protected static final List<Product> AVAILABLE_PRODUCTS = Arrays.asList(
+            plantFactory.createProduct("Яблоко", 52, 0.3, 0.2, 14),
+            plantFactory.createProduct("Банан", 89, 1.1, 0.3, 22.8),
+            plantFactory.createProduct("Овсянка", 68, 2.4, 1.4, 12.0),
+            plantFactory.createProduct("Миндаль", 579, 21.2, 49.9, 21.6),
+            plantFactory.createProduct("Брокколи", 34, 2.8, 0.4, 6.6),
+            animalFactory.createProduct("Курица", 165, 31, 3.6, 0),
+            animalFactory.createProduct("Лосось", 208, 20.0, 13.0, 0.0),
+            animalFactory.createProduct("Яйца", 143, 12.6, 9.9, 0.7),
+            animalFactory.createProduct("Греческий йогурт", 59, 10.0, 0.4, 3.6),
+            animalFactory.createProduct("Говядина", 250, 26.0, 15.0, 0.0),
+            animalFactory.createProduct("Сыр Чеддер", 402, 25.0, 33.0, 1.3)
+    );
+
+    public List<Product> selectProducts() {
+        List<Product> selected = new ArrayList<>();
+        System.out.println("\nДоступные продукты:");
+        for (int i = 0; i < AVAILABLE_PRODUCTS.size(); i++) {
+            System.out.printf("%2d. %s\n", i + 1, AVAILABLE_PRODUCTS.get(i));
+        }
+
+        while (true) {
+            try {
+                System.out.print("\nВыберите продукт (1-" + AVAILABLE_PRODUCTS.size() + "), 0 - закончить: ");
+                int choice = Integer.parseInt(scanner.nextLine());
+
+                if (choice == 0) break;
+                if (choice < 0 || choice > AVAILABLE_PRODUCTS.size()) {
+                    System.out.println("Неверный номер продукта");
+                    continue;
+                }
+
+                Product product = AVAILABLE_PRODUCTS.get(choice - 1);
+                selected.add(product);
+                System.out.println("Добавлен: " + product.getName());
+
+            } catch (NumberFormatException e) {
+                System.out.println("Введите номер продукта");
+            }
+        }
+        return selected;
+    }
+    public List<Product> selectRandomProducts() {
+        Collections.shuffle(AVAILABLE_PRODUCTS);
+        return new ArrayList<>(AVAILABLE_PRODUCTS.subList(0, 3)); // 3 случайных продукта
+    }
+}
+
+UserInputHandler.java
+
+package core;
+
+import domain.diet.DietPlan;
+import domain.diet.CompositeDietCycle;
+import domain.person.Person;
+import domain.person.SlowMetabolismDecorator;
+import domain.products.Product;
+import domain.nutrition.LoggingObserver;
+import domain.nutrition.NutritionTrackerObserver;
+import domain.diet.ObservableDietPlan;
+import domain.nutrition.CalorieCalculator;
+import domain.nutrition.HarrisBenedictStrategy;
+import domain.nutrition.MifflinStJeorStrategy;
+
+import java.util.List;
+
+public class UserInputHandler {
+    private final UserInputService inputService;
+    private final ProductSelectionService productSelectionService;
+    private final DietCycleService dietCycleService;
+    private final FileStorageService fileStorageService;
+
+    public UserInputHandler() {
+        this.inputService = new UserInputService();
+        this.productSelectionService = new ProductSelectionService();
+        this.dietCycleService = new DietCycleService();
+        this.fileStorageService = new FileStorageService();
+    }
+
+    public void start() {
+        System.out.println("=== Конструктор рациона питания ===");
+
+        while (true) {
+            try {
+                String name = inputService.getValidInput(
+                        "Введите имя (или 'exit' для выхода):",
+                        input -> !input.isEmpty(),
+                        "Имя не может быть пустым");
+
+                if (name.equalsIgnoreCase("exit")) break;
+
+                double weight = inputService.readValidDouble("Вес (кг):", 30, 120);
+                double height = inputService.readValidDouble("Рост (см):", 100, 250);
+                int age = inputService.readValidInt("Возраст:", 1, 120);
+                double metabolism = inputService.readValidDouble("Коэффициент метаболизма (0.8-1.2):", 0.8, 1.2);
+
+                List<Product> selectedProducts = productSelectionService.selectProducts();
+
+                DietPlan.Builder builder = new DietPlan.Builder();
+                for (Product product : selectedProducts) {
+                    builder.addProduct(product);
+                }
+                DietPlan plan = builder.setDuration(7).build();
+
+                ObservableDietPlan observablePlan = ObservableDietPlan.createFrom(plan);
+                observablePlan.addObserver(new LoggingObserver());
+                observablePlan.addObserver(new NutritionTrackerObserver());
+
+                Person person = new Person(weight, height, age);
+                person = new SlowMetabolismDecorator(person, metabolism);
+
+                CalorieCalculator calculator = new CalorieCalculator(new HarrisBenedictStrategy());
+                double harrisCalories = calculator.calculate(person);
+                calculator.setStrategy(new MifflinStJeorStrategy());
+                double mifflinCalories = calculator.calculate(person);
+
+                CompositeDietCycle fullCycle = dietCycleService.createDietCycle(productSelectionService.AVAILABLE_PRODUCTS);
+
+                fileStorageService.saveFullData(name, weight, height, age, metabolism,
+                        selectedProducts, plan, person,
+                        harrisCalories, mifflinCalories, fullCycle);
+
+                System.out.println("\n✓ Все данные сохранены в nutrition_diary.txt");
+
+            } catch (Exception e) {
+                System.out.println("⚠ Ошибка: " + e.getMessage());
+            }
+        }
+    }
+
+    public static void main(String[] args) {
+        new UserInputHandler().start();
+    }
+}
+
+UserInputService.java
+
+package core;
+
+import java.util.Scanner;
+import java.util.function.Function;
+
+public class UserInputService {
+    private static final Scanner scanner = new Scanner(System.in);
+
+    public String getValidInput(String prompt, InputValidator validator, String errorMsg) {
+        while (true) {
+            System.out.print(prompt + " ");
+            String input = scanner.nextLine().trim();
+            if (validator.validate(input)) return input;
+            System.out.println("!!! " + errorMsg);
+        }
+    }
+
+    public double readValidDouble(String prompt, double min, double max) {
+        while (true) {
+            try {
+                System.out.print(prompt + " ");
+                double value = Double.parseDouble(scanner.nextLine());
+                if (value >= min && value <= max) return value;
+                System.out.println("Введите число от " + min + " до " + max);
+            } catch (NumberFormatException e) {
+                System.out.println("Введите корректное число");
+            }
+        }
+    }
+
+    public int readValidInt(String prompt, int min, int max) {
+        while (true) {
+            try {
+                System.out.print(prompt + " ");
+                int value = Integer.parseInt(scanner.nextLine());
+                if (value >= min && value <= max) return value;
+                System.out.println("Введите число от " + min + " до " + max);
+            } catch (NumberFormatException e) {
+                System.out.println("Введите целое число");
+            }
+        }
+    }
+}
+
+CompositeDietCycle.java
+
+package core;
+
+import java.util.Scanner;
+import java.util.function.Function;
+
+public class UserInputService {
+    private static final Scanner scanner = new Scanner(System.in);
+
+    public String getValidInput(String prompt, InputValidator validator, String errorMsg) {
+        while (true) {
+            System.out.print(prompt + " ");
+            String input = scanner.nextLine().trim();
+            if (validator.validate(input)) return input;
+            System.out.println("!!! " + errorMsg);
+        }
+    }
+
+    public double readValidDouble(String prompt, double min, double max) {
+        while (true) {
+            try {
+                System.out.print(prompt + " ");
+                double value = Double.parseDouble(scanner.nextLine());
+                if (value >= min && value <= max) return value;
+                System.out.println("Введите число от " + min + " до " + max);
+            } catch (NumberFormatException e) {
+                System.out.println("Введите корректное число");
+            }
+        }
+    }
+
+    public int readValidInt(String prompt, int min, int max) {
+        while (true) {
+            try {
+                System.out.print(prompt + " ");
+                int value = Integer.parseInt(scanner.nextLine());
+                if (value >= min && value <= max) return value;
+                System.out.println("Введите число от " + min + " до " + max);
+            } catch (NumberFormatException e) {
+                System.out.println("Введите целое число");
+            }
+        }
+    }
+}
+
+
+
+DietCycle.java
+
+package domain.diet;
+
+public interface DietCycle {
+    String getDescription();
+    int getDuration();
+}
+
+DietPlan.java
+
+package domain.diet;
+
+import domain.products.Product;
+import java.util.ArrayList;
+import java.util.List;
+
+public class DietPlan {
+    private List<Product> products;
+    private int durationDays;
+
+    protected DietPlan(List<Product> products, int durationDays) {
+        this.products = new ArrayList<>(products);
+        this.durationDays = durationDays;
+    }
+
+    public List<Product> getProducts() {
+        return new ArrayList<>(products);
+    }
+
+    public int getDurationDays() {
+        return durationDays;
+    }
+
+    public String getTotalNutrition() {
+        double totalCalories = 0, totalProtein = 0, totalFat = 0, totalCarbs = 0;
+        for (Product p : products) {
+            totalCalories += p.getCalories();
+            totalProtein += p.getProtein();
+            totalFat += p.getFat();
+            totalCarbs += p.getCarbs();
+        }
+        return String.format("Итого за день: %.1f ккал, Б: %.1fг, Ж: %.1fг, У: %.1fг",
+                totalCalories, totalProtein, totalFat, totalCarbs);
+    }
+
+    public static class Builder {
+        private final List<Product> products = new ArrayList<>();
+        private int durationDays = 7;
+
+        public Builder addProduct(Product product) {
+            this.products.add(product);
+            return this;
+        }
+
+        public Builder setDuration(int durationDays) {
+            this.durationDays = durationDays;
+            return this;
+        }
+
+        public DietPlan build() {
+            if (products.isEmpty()) {
+                throw new IllegalStateException("Рацион не может быть пустым!");
+            }
+            return new DietPlan(products, durationDays);
+        }
+    }
+}
+
+ObservableDietPlan.java
+
+package domain.diet;
+
+import domain.products.Product;
+import java.util.ArrayList;
+import java.util.List;
+
+public class DietPlan {
+    private List<Product> products;
+    private int durationDays;
+
+    protected DietPlan(List<Product> products, int durationDays) {
+        this.products = new ArrayList<>(products);
+        this.durationDays = durationDays;
+    }
+
+    public List<Product> getProducts() {
+        return new ArrayList<>(products);
+    }
+
+    public int getDurationDays() {
+        return durationDays;
+    }
+
+    public String getTotalNutrition() {
+        double totalCalories = 0, totalProtein = 0, totalFat = 0, totalCarbs = 0;
+        for (Product p : products) {
+            totalCalories += p.getCalories();
+            totalProtein += p.getProtein();
+            totalFat += p.getFat();
+            totalCarbs += p.getCarbs();
+        }
+        return String.format("Итого за день: %.1f ккал, Б: %.1fг, Ж: %.1fг, У: %.1fг",
+                totalCalories, totalProtein, totalFat, totalCarbs);
+    }
+
+    public static class Builder {
+        private final List<Product> products = new ArrayList<>();
+        private int durationDays = 7;
+
+        public Builder addProduct(Product product) {
+            this.products.add(product);
+            return this;
+        }
+
+        public Builder setDuration(int durationDays) {
+            this.durationDays = durationDays;
+            return this;
+        }
+        public DietPlan build() {
+            if (products.isEmpty()) {
+                throw new IllegalStateException("Рацион не может быть пустым!");
+            }
+            return new DietPlan(products, durationDays);
+        }
+    }
+}
+
+SingleDietCycle.java
+
+package domain.diet;
+
+public class SingleDietCycle implements DietCycle {
+    private String name;
+    private int durationDays;
+
+    public SingleDietCycle(String name, int durationDays) {
+        this.name = name;
+        this.durationDays = durationDays;
+    }
+
+    @Override
+    public String getDescription() {
+        return name + " (" + durationDays + " дней)";
+    }
+
+    @Override
+    public int getDuration() {
+        return durationDays;
+    }
+}
+
+CalorieCalculationStrategy.java
+
+package domain.nutrition;
+
+import domain.person.Person;
+
+public interface CalorieCalculationStrategy {
+    double calculateCalories(Person person);
+}
+
+
+CalorieCalculator.java
+
+package domain.nutrition;
+
+import domain.person.Person;
+
+public class CalorieCalculator {
+    private CalorieCalculationStrategy strategy;
+
+    public CalorieCalculator(CalorieCalculationStrategy strategy) {
+        this.strategy = strategy;
+    }
+
+    public void setStrategy(CalorieCalculationStrategy strategy) {
+        this.strategy = strategy;
+    }
+
+    public double calculate(Person person) {
+        return strategy.calculateCalories(person);
+    }
+}
+
+
+
+DietPlanObserver.java
+
+package domain.nutrition;
+
+import domain.products.Product;
+
+public interface DietPlanObserver {
+    void onProductAdded(Product product);
+}
+
+
+HarrisBenedictStrategy.java
+
+package domain.nutrition;
+
+import domain.person.Person;
+
+public class HarrisBenedictStrategy implements CalorieCalculationStrategy {
+    @Override
+    public double calculateCalories(Person person) {
+        return 88.362 + (13.397 * person.getWeight())
+                + (4.799 * person.getHeight())
+                - (5.677 * person.getAge());
+    }
+}
+
+LoggingObserver.java
+
+package domain.nutrition;
+
+import domain.products.Product;
+
+public class LoggingObserver implements DietPlanObserver {
+    @Override
+    public void onProductAdded(Product product) {
+        System.out.printf("[OBSERVER] Добавлен продукт: %s (%.1f ккал)\n",
+                product.getName(), product.getCalories());
+    }
+}
+
+MifflinStJeorStrategy.java
+
+package domain.nutrition;
+
+import domain.person.Person;
+
+public class MifflinStJeorStrategy implements CalorieCalculationStrategy {
+    @Override
+    public double calculateCalories(Person person) {
+        return (10 * person.getWeight())
+                + (6.25 * person.getHeight())
+                - (5 * person.getAge()) + 5;
+    }
+}
+NutritionTrackerObserver.java
+
+package domain.nutrition;
+
+import domain.products.Product;
+
+public class NutritionTrackerObserver implements DietPlanObserver {
+    private double totalCalories = 0;
+
+    @Override
+    public void onProductAdded(Product product) {
+        totalCalories += product.getCalories();
+        System.out.printf("[TRACKER] Текущая сумма калорий: %.1f\n", totalCalories);
+    }
+}
+
+
+Person.java
+
+package domain.person;
+
+public class Person {
+    private double weight;
+    private double height;
+    private int age;
+
+    public Person(double weight, double height, int age) {
+        this.weight = weight;
+        this.height = height;
+        this.age = age;
+    }
+
+    public double getWeight() { return weight; }
+    public double getHeight() { return height; }
+    public int getAge() { return age; }
+
+    @Override
+    public String toString() {
+        return String.format("Человек: %.1f кг, %.1f см, %d лет", weight, height, age);
+    }
+}
+
+PersonDecorator.java
+
+package domain.person;
+
+public abstract class PersonDecorator extends Person {
+    protected Person person;
+
+    public PersonDecorator(Person person) {
+        super(person.getWeight(), person.getHeight(), person.getAge());
+        this.person = person;
+    }
+
+    public abstract double getMetabolicRate();
+}
+
+SlowMetabolismDecorator.java
+
+package domain.person;
+
+public class SlowMetabolismDecorator extends PersonDecorator {
+    private double metabolicFactor;
+
+    public SlowMetabolismDecorator(Person person, double metabolicFactor) {
+        super(person);
+        this.metabolicFactor = metabolicFactor;
+    }
+
+    @Override
+    public double getMetabolicRate() {
+        return metabolicFactor;
+    }
+
+    @Override
+    public String toString() {
+        return person.toString() + String.format(", метаболизм: x%.1f", metabolicFactor);
+    }
+}
+
+AnimalProduct.java
+
+package domain.products;
+
+public class AnimalProduct extends Product {
+    public AnimalProduct(String name, double calories, double protein, double fat, double carbs) {
+        super(name, calories, protein, fat, carbs);
+    }
+}
+
+AnimalProductFactory.java
+
+package domain.products;
+
+public class AnimalProductFactory implements ProductFactory {
+    @Override
+    public Product createProduct(String name, double calories, double protein, double fat, double carbs) {
+        return new AnimalProduct(name, calories, protein, fat, carbs);
+    }
+}
+
+PlantProduct.java
+
+package domain.products;
+
+public class PlantProduct extends Product {
+    public PlantProduct(String name, double calories, double protein, double fat, double carbs) {
+        super(name, calories, protein, fat, carbs);
+    }
+}
+
+PlantProductFactory.java
+
+package domain.products;
+
+public class PlantProductFactory implements ProductFactory {
+    @Override
+    public Product createProduct(String name, double calories, double protein, double fat, double carbs) {
+        return new PlantProduct(name, calories, protein, fat, carbs);
+    }
+}
+
+Product.java
+
+package domain.products;
+
+public abstract class Product {
+    private String name;
+    private double calories;
+    private double protein;
+    private double fat;
+    private double carbs;
+
+    public Product(String name, double calories, double protein, double fat, double carbs) {
+        this.name = name;
+        this.calories = calories;
+        this.protein = protein;
+        this.fat = fat;
+        this.carbs = carbs;
+    }
+
+    // Геттеры
+    public String getName() { return name; }
+    public double getCalories() { return calories; }
+    public double getProtein() { return protein; }
+    public double getFat() { return fat; }
+    public double getCarbs() { return carbs; }
+
+    @Override
+    public String toString() {
+        return String.format("%s: %.1f ккал, Б: %.1fг, Ж: %.1fг, У: %.1fг",
+                name, calories, protein, fat, carbs);
+    }
+}
+
+ProductFactory.java
+
+package domain.products;
+
+public interface ProductFactory {
+    Product createProduct(String name, double calories, double protein, double fat, double carbs);
+}
